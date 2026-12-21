@@ -155,7 +155,8 @@ settings(){const p=data.profile,f=(id,l,v)=>`<label class="block">${l}<input cla
  <h2>Backup</h2>${card(`${btn('Export backup','backup()')} ${btn('Import backup',"$('importFile').click()",'secondary')} <p>${btn('Reset this person\'s data','resetData()','secondary')}</p>`)}`}};
 function render(){
  $('who').innerHTML=people.list.map(p=>`<option value="${p.id}" ${p.id===people.current?'selected':''}>${esc(p.name)}</option>`).join('');
- $('app').innerHTML=V[view]();
+ document.body.classList.toggle('pup',!!data.profile.dog);
+ $('app').innerHTML=V[view]()+(data.profile.dog&&view!=='home'?DOG:'');
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.v===view))}
 function go(v){view=v;render();scrollTo(0,0)}
 const redraw=()=>{saveDraft();render()};
@@ -198,7 +199,7 @@ function finish(){try{
  const s={id:draft.editId||uid(),type:draft.type,title:draft.title,date:draft.date,notes:draft.notes,exercises:ex};
  const days=data.days.map(d=>d.id===draft.type&&draft.keep?{...d,ex:draft.ex.filter(e=>e.name.trim()).map(e=>({name:e.name.trim(),muscle:e.muscle,target:e.target}))}:d);
  if(!commit({...data,days,sessions:[s,...data.sessions.filter(x=>x.id!==s.id)]}))return;
- draft=null;saveDraft();stopTimer();go('home');if(prs.length)alert('New personal record: '+prs.join(', '));
+ draft=null;saveDraft();stopTimer();go('home');if(prs.length)alert((data.profile.dog?'🌭🐾 Top dog! ':'')+'New personal record: '+prs.join(', '));
 }catch(e){alert(e.message)}}
 function delSession(id){if(confirm('Delete this workout permanently?')){commit({...data,sessions:data.sessions.filter(s=>s.id!==id)});if(draft?.editId===id){draft=null;saveDraft()}render()}}
 
