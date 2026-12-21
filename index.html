@@ -13,6 +13,7 @@ header{padding-top:calc(26px + env(safe-area-inset-top))}body{padding-bottom:cal
 .dog{display:block;width:170px;max-width:100%;margin:0 auto 8px}
 .tabs{gap:0;padding-left:2px;padding-right:2px}.tab{padding:9px 5px;font-size:12px}.chart polyline{fill:none;stroke:var(--accent);stroke-width:2}.chart circle{fill:var(--accent)}.chart text{fill:var(--muted);font-size:9px}.chart .grid{stroke:var(--line)}.chart .goal{stroke:var(--white);stroke-dasharray:4}.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}.cal button{aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:none;color:var(--white);padding:0}.cal .missed{background:var(--panel2);color:var(--muted)}.cal .done{background:var(--accent);color:#17120f;font-weight:800}.cal .now{border:2px solid var(--white)}
 .pup header .brand::after{content:' 🐾'}.pup h2::after{content:' 🐾';font-size:12px}.pup .cal .done::after{content:'🐾';display:block;font-size:10px}.pup .tab.active::after{content:'🐾';display:block;font-size:9px}main .dog{margin-top:20px}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%}.cal .other{background:#2f6fb5}.cal button i{display:block;font-size:8px;font-style:normal;line-height:8px}
 </style></head>
 <body>
 <header><div><div class="brand">FORGE / TRAINING</div><div class="sub">Your strength, built session by session.</div></div><select id="who" aria-label="Who is training" onchange="switchPerson(this.value)"></select></header>
