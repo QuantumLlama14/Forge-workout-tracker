@@ -87,6 +87,13 @@ const card=h=>`<div class="card">${h}</div>`;
 const options=(list,v)=>list.map(m=>`<option ${m===v?'selected':''}>${m}</option>`).join('');
 const bars=(rows,unit)=>rows.length?rows.map(([l,v,extra=''])=>`<div class="barrow"><div class="row"><span>${esc(l)}</span><strong>${fmt(v)} ${unit} ${extra}</strong></div><div class="bar"><i style="width:${v/Math.max(1,...rows.map(r=>r[1]))*100}%"></i></div></div>`).join(''):'<div class="muted">No data yet.</div>';
 const DOG='<svg class="dog" viewBox="0 0 160 80" role="img" aria-label="Dachshund"><g stroke="#a9622f" stroke-linecap="round" fill="none"><path d="M24 42Q8 36 10 20" stroke-width="6"/><path d="M36 54v16h7M52 54v16h7M100 54v16h7M115 54v16h7" stroke-width="8"/></g><g fill="#a9622f"><rect x="20" y="34" width="104" height="28" rx="14"/><path d="M102 40L116 14h18l22 16q4 9-8 10l-18 2-8 16z"/></g><ellipse cx="117" cy="32" rx="9" ry="19" fill="#6e3b1c" transform="rotate(14 117 32)"/><circle cx="135" cy="23" r="2.5" fill="#111"/><circle cx="154" cy="31" r="4" fill="#111"/></svg>';
+let pick='',range=91,muscle='Chest',offset=0,day='';
+function line(rows,goal=null,min=null){
+ if(!rows.length)return '<p class="muted">No data for this period yet.</p>';
+ const v=rows.map(r=>r[1]).concat(goal??[]),lo=min??Math.min(...v)*.95,hi=Math.max(...v,lo+1)*1.02;
+ const t0=Date.parse(rows[0][0]),span=Date.parse(rows.at(-1)[0])-t0,x=r=>span?36+(Date.parse(r[0])-t0)/span*276:174,y=n=>130-(n-lo)/(hi-lo)*116;
+ const t=(a,b,c,d='start')=>`<text x="${a}" y="${b}" text-anchor="${d}">${c}</text>`;
+ return `<svg class="chart" viewBox="0 0 320 155">${[lo,(lo+hi)/2,hi].map(n=>`<path class="grid" d="M36 ${y(n)}H312"/>`+t(0,y(n)+3,+n.toFixed(1))).join('')}${goal==null?'':`<path class="goal" d="M36 ${y(goal)}H312"/>`}<polyline points="${rows.map(r=>x(r)+','+y(r[1])).join(' ')}"/>${rows.map(r=>`<circle cx="${x(r)}" cy="${y(r[1])}" r="3"><title>${r[0]}: ${+r[1].toFixed(1)}</title></circle>`).join('')}${t(36,150,rows[0][0])}${rows.length>1?t(312,150,rows.at(-1)[0],'end'):''}</svg>`}
 const V={
 home(){const w=weekDates(0),t=today(),lb=data.profile.lastBackup,now=muscleSets(0),was=muscleSets(1);
  return (data.profile.dog?card(DOG+`<div class="muted">${trained(0)>=data.profile.target?'Weekly target reached. Top dog! 🐾':'Your training buddy is ready. 🐾'}</div>`):'')+(draft?card(`<b>Unfinished: ${esc(draft.title)}</b><p>${btn('Resume workout',"go('log')")} ${btn('Discard','discard()','secondary')}</p>`):'')
@@ -123,10 +130,25 @@ plan(){return `<h2>My workout plan</h2><datalist id="names">${names().map(n=>`<o
  ${btn('↑',`moveEx(${i},${j})`,'secondary small')}${btn('×',`delPlanEx(${i},${j})`,'secondary small')}</div>`).join('')
  +btn('+ Add exercise',`data.days[${i}].ex.push({name:'',muscle:'Other',target:10});save();render()`,'secondary small'))).join('')+btn('+ New workout day','addDay()')},
 history(){return '<h2>History</h2>'+(sorted().map(s=>card(`<details><summary><b>${esc(s.title)} · ${s.date}</b><div class="muted">${fmt(volume(s))} kg volume</div></summary>${s.exercises.map(e=>`<p><b>${esc(e.name)}</b><br>${e.sets.map(x=>`${x.kg} kg × ${x.reps}${x.warm?' (warm-up)':''}${x.rir!=null?` · ${x.rir} left`:''}`).join('<br>')}</p>`).join('')}<p class="notice">${esc(s.notes)}</p>${btn('Edit',`edit('${s.id}')`,'secondary small')} ${btn('Delete',`delSession('${s.id}')`,'secondary small')}</details>`)).join('')||card('No workouts yet.'))},
-progress(){const w=latestWeight(),h=data.profile.height,all=sorted();
- return `<h2>Body weight</h2>${card(`<div class="big">${w??'—'} kg</div><div class="muted">${w&&h?'BMI '+(w/(h/100)**2).toFixed(1):''}</div><input id="newWeight" class="field" type="number" step=".1" placeholder="Today's weight">${btn('Save','saveWeight()')}${bars(data.weights.slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-8).map(x=>[x.date,x.kg]),'kg')}`)}
- <h2>Personal records and strength</h2>${card([...new Map(all.flatMap(s=>s.exercises.map(e=>[low(e.name),e.name]))).values()].map(n=>`<details><summary>${esc(n)} · best ${Math.max(0,best(n))} kg</summary>${bars(all.flatMap(s=>{const k=s.exercises.filter(e=>low(e.name)===low(n)).flatMap(working).map(x=>x.kg);return k.length?[[s.date,Math.max(...k)]]:[]}).slice(0,8).reverse(),'kg')}</details>`).join('')||'No records yet.')}
- <h2>Training volume</h2>${card(bars(all.slice(0,8).reverse().map(s=>[s.date+' · '+s.title,volume(s)]),'kg'))}`},
+progress(){const w=latestWeight(),h=data.profile.height,all=sorted().reverse(),ex=[...new Map(all.flatMap(s=>s.exercises.map(e=>[low(e.name),e.name]))).values()];
+ if(!ex.includes(pick))pick=ex[0]||'';
+ const since=range?iso(new Date(Date.now()-range*864e5)):'';
+ const strength=all.filter(s=>s.date>=since).flatMap(s=>{const v=s.exercises.filter(e=>low(e.name)===low(pick)).flatMap(working).map(x=>x.reps>1?x.kg*(1+x.reps/30):x.kg);return v.length?[[s.date,Math.max(...v)]]:[]});
+ const ws=data.weights.slice().sort((a,b)=>a.date.localeCompare(b.date));
+ const avg=ws.map(x=>{const near=ws.filter(y=>{const d=(Date.parse(x.date)-Date.parse(y.date))/864e5;return d>=0&&d<7});return [x.date,near.reduce((n,y)=>n+y.kg,0)/near.length]}).filter(x=>x[0]>=since);
+ const weeks=[...Array(12).keys()].reverse(),label=b=>weekDates(b)[0];
+ return `<div class="chips">${[[30,'1 month'],[91,'3 months'],[0,'All time']].map(([d,t])=>btn(t,`range=${d};render()`,'small '+(range===d?'':'secondary'))).join('')}</div>
+ <h2>Strength per exercise</h2>${card(`<select class="field" onchange="pick=names()[this.value];render()">${ex.map(n=>`<option value="${names().indexOf(n)}" ${n===pick?'selected':''}>${esc(n)}</option>`).join('')}</select>${line(strength)}<p class="notice">Estimated one-rep max in kg, from weight and reps. Heaviest weight lifted: ${Math.max(0,best(pick))} kg. Less accurate for high-rep sets.</p>`)}
+ <h2>Body weight</h2>${card(`<div class="big">${w??'—'} kg</div><div class="muted">${w&&h?'BMI '+(w/(h/100)**2).toFixed(1):''}</div><input id="newWeight" class="field" type="number" step=".1" placeholder="Today's weight">${btn('Save','saveWeight()')}${line(avg)}<p class="notice">7-day average in kg.</p>`)}
+ <h2>Training days per week</h2>${card(line(weeks.map(b=>[label(b),trained(b)]),data.profile.target,0)+'<p class="notice">Last 12 weeks. The dashed line is your target.</p>')}
+ <h2>Sets per muscle per week</h2>${card(`<select class="field" onchange="muscle=this.value;render()">${options(MUSCLES,muscle)}</select>${line(weeks.map(b=>[label(b),muscleSets(b)[muscle]||0]),null,0)}<p class="notice">Working sets, last 12 weeks.</p>`)}`},
+calendar(){const m=new Date(new Date().getFullYear(),new Date().getMonth()+offset,1,12),n=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+ const days=[...Array(n)].map((_,i)=>iso(new Date(m.getFullYear(),m.getMonth(),i+1,12))),done=new Set(data.sessions.map(s=>s.date));
+ const list=data.sessions.filter(s=>s.date===day);
+ return `<div class="row">${btn('‹','offset--;render()','secondary')}<h2>${m.toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</h2>${btn('›','offset++;render()','secondary')}</div>
+ <div class="cal">${WD.map(d=>`<small>${d}</small>`).join('')}${'<span></span>'.repeat((m.getDay()+6)%7)}${days.map((d,i)=>`<button class="${done.has(d)?'done':d<today()?'missed':''} ${d===today()?'now':''}" onclick="day='${d}';render()">${i+1}</button>`).join('')}</div>
+ <p class="notice">Orange: worked out. Grey: no workout. ${days.filter(d=>done.has(d)).length} training day(s) this month. Tap a day for details.</p>
+ ${day?card(`<b>${day}</b>${list.map(s=>`<p>${esc(s.title)}<br><span class="muted">${s.exercises.map(e=>esc(e.name)).join(' · ')}</span></p>`).join('')||'<p class="muted">No workout logged.</p>'}`):''}`},
 settings(){const p=data.profile,f=(id,l,v)=>`<label class="block">${l}<input class="field" id="${id}" value="${esc(v)}" ${id==='goal'?'':'type="number"'}></label>`;
  return `<h2>People</h2>${card(`<p>Current: <b>${esc(person().name)}</b>. Each person has a separate plan, history and backup.</p>${btn('+ Add person','addPerson()')} ${btn('Rename','renamePerson()','secondary')} ${people.current==='me'?'':btn('Delete person','delPerson()','secondary')}`)}
  <h2>Profile</h2>${card(f('height','Height (cm)',p.height)+f('baseline','Starting weight (kg)',p.baseline)+f('goal','Goal',p.goal)+f('target','Training days per week (1–7)',p.target)+f('rest','Rest timer in seconds (0 = off)',p.rest)+btn('Save profile','saveProfile()')+`<label class="block"><input type="checkbox" ${p.dog?'checked':''} onchange="data.profile.dog=this.checked;save();render()"> Dachshund theme 🐾</label>`)}
@@ -197,7 +219,7 @@ function saveWeight(){const v=Number($('newWeight').value);if(!num(v,20,300))ret
 function saveProfile(){const n=id=>$(id).value===''?null:Number($(id).value),h=n('height'),b=n('baseline'),t=n('target'),r=n('rest');
  if(h!==null&&!num(h,50,250)||b!==null&&!num(b,20,300)||!num(t,1,7)||!Number.isInteger(t)||!num(r,0,600))return alert('Check height, weight, days (1–7) and rest (0–600).');
  if(commit({...data,profile:{...data.profile,height:h,baseline:b,target:t,rest:r,goal:$('goal').value.trim()}})){alert('Saved.');render()}}
-function switchPerson(id){stopTimer();people.current=id;write('forgePeople',people);load();go('home')}
+function switchPerson(id){stopTimer();pick=day='';offset=0;people.current=id;write('forgePeople',people);load();go('home')}
 function addPerson(){const n=prompt('Name of the new person')?.trim();if(!n)return;const id=uid();people.list.push({id,name:n.slice(0,30)});switchPerson(id)}
 function renamePerson(){const n=prompt('New name',person().name)?.trim();if(n){person().name=n.slice(0,30);write('forgePeople',people);render()}}
 function delPerson(){if(!confirm(`Permanently delete ${person().name} and all their records?`))return;
